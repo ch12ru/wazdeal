@@ -33,7 +33,7 @@ const PLANS = [
       "Visual pipeline",
       "Analytics dashboard",
     ],
-    cta: "Start free trial",
+    cta: "Get Started",
     popular: false,
   },
   {
@@ -52,7 +52,7 @@ const PLANS = [
       "Advanced analytics",
       "Priority support",
     ],
-    cta: "Start free trial",
+    cta: "Get Started",
     popular: true,
   },
   {
@@ -174,7 +174,7 @@ export default function LandingPage() {
               <Link href="/login">Sign in</Link>
             </Button>
             <Button size="sm" asChild>
-              <Link href="/signup">Start free trial</Link>
+              <Link href="/signup">Get Started</Link>
             </Button>
           </div>
         </div>
@@ -198,7 +198,7 @@ export default function LandingPage() {
           <div className="mt-8 flex items-center justify-center gap-3">
             <Button size="lg" asChild>
               <Link href="/signup">
-                Start 14-day trial <ArrowRight className="ml-2 h-4 w-4" />
+                Get Started <ArrowRight className="ml-2 h-4 w-4" />
               </Link>
             </Button>
             <Button size="lg" variant="outline" asChild>
@@ -206,7 +206,7 @@ export default function LandingPage() {
             </Button>
           </div>
           <p className="mt-3 text-sm text-muted-foreground">
-            14-day free trial · No credit card · Cancel anytime
+            No credit card required · Cancel anytime
           </p>
         </div>
       </section>
@@ -297,7 +297,7 @@ export default function LandingPage() {
             Simple, transparent pricing
           </h2>
           <p className="mt-2 text-center text-muted-foreground">
-            14-day free trial on all plans. No credit card required.
+            No credit card required to get started.
           </p>
           <div className="mt-10 grid gap-6 md:grid-cols-3">
             {PLANS.map((plan) => (
@@ -365,12 +365,11 @@ export default function LandingPage() {
             Ready to get started?
           </h2>
           <p className="mt-2 text-muted-foreground">
-            Start your 14-day free trial today. No credit card required. Cancel
-            anytime.
+            Sign up today. No credit card required. Cancel anytime.
           </p>
           <Button size="lg" className="mt-6" asChild>
             <Link href="/signup">
-              Start free trial <ArrowRight className="ml-2 h-4 w-4" />
+              Get Started <ArrowRight className="ml-2 h-4 w-4" />
             </Link>
           </Button>
         </div>
