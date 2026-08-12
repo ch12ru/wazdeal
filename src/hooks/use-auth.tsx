@@ -41,8 +41,14 @@ interface AccountSummary {
   id: string;
   name: string;
   /** Default deal currency (ISO-4217). NOT NULL DEFAULT 'USD' in the
-   *  DB (migration 021); narrowed to DEFAULT_CURRENCY when absent. */
+   *  DB (migration 021); narrowly to the USD fallback below. */
   default_currency: string;
+  /** SaaS billing status. Added in migration 031. */
+  subscription_status: string;
+  /** When the trial period ends (for trial accounts). */
+  trial_ends_at: string | null;
+  /** Pricing tier identifier. */
+  plan: string;
 }
 
 interface AuthContextValue {
@@ -169,9 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (data.account_id) {
           const { data: account, error: accountErr } = await supabase
             .from("accounts")
-            // default_currency added in migration 021; narrowed to the
-            // USD fallback below for older schemas where it reads null.
-            .select("id, name, default_currency")
+            .select("id, name, default_currency, subscription_status, trial_ends_at, plan")
             .eq("id", data.account_id)
             .maybeSingle();
           if (accountErr) {
@@ -181,11 +185,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               hint: accountErr.hint,
               code: accountErr.code,
             });
-          } else if (account) {
-            accountRow = {
+         } else if (account) {
+              accountRow = {
               id: account.id,
               name: account.name,
               default_currency: account.default_currency ?? DEFAULT_CURRENCY,
+              subscription_status: account.subscription_status ?? 'active',
+              trial_ends_at: account.trial_ends_at ?? null,
+              plan: account.plan ?? 'starter',
             };
           }
         }
@@ -250,18 +257,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const currentUser = session?.user ?? null;
         setUser(currentUser);
 
-        if (currentUser) {
-          // Don't block session loading on profile fetch — chrome
-          // (header, sidebar) can render from the user object alone,
-          // profile enriches async. Callers that need to branch on
-          // profile data gate on `profileLoading` instead.
-          fetchProfile(currentUser.id);
-        } else {
-          // No user → no profile to load. Flip profileLoading off so
-          // pages that gate on it don't wait forever on the logged-out
-          // path (the route guard or redirect should fire instead).
-          setProfileLoading(false);
-        }
+         if (currentUser) {
+           // Don't block session loading on profile fetch — chrome
+           // (header, sidebar) can render from the user object alone,
+           // profile enriches async. Callers that need to branch on
+           // profile data gate on `profileLoading` instead.
+           fetchProfile(currentUser.id);
+         } else {
+           // No user → no profile to load. Flip profileLoading off so
+           // pages that gate on it don't wait forever on the logged-out
+           // path (the route guard or redirect should fire instead).
+           setProfileLoading(false);
+         }
       } catch (err) {
         console.error("[AuthProvider] init threw:", err);
       } finally {

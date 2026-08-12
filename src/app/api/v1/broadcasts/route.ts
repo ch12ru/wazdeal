@@ -25,6 +25,8 @@
 import { after } from 'next/server';
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
+import { canSendBroadcast } from '@/lib/billing/limits';
 
 // The `after()` fan-out below sends to every recipient sequentially and
 // runs within this route's max duration (the same constraint the
@@ -46,6 +48,17 @@ import {
 export async function POST(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'broadcasts:send');
+    await requireApiAccess(ctx.accountId);
+
+    // Enforce broadcast limit for the month
+    const broadcastCheck = await canSendBroadcast(ctx.accountId);
+    if (!broadcastCheck.allowed) {
+      return fail(
+        'plan_limit_exceeded',
+        `You've reached the maximum of ${broadcastCheck.limit} broadcasts this month. Upgrade for more.`,
+        403,
+      );
+    }
 
     const body = (await request.json().catch(() => null)) as Record<
       string,

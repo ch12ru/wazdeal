@@ -33,6 +33,9 @@ import { ConversationsChart } from '@/components/dashboard/conversations-chart'
 import { PipelineDonut } from '@/components/dashboard/pipeline-donut'
 import { ResponseTimeChart } from '@/components/dashboard/response-time-chart'
 import { ActivityFeed } from '@/components/dashboard/activity-feed'
+import { PlanBanner } from '@/components/billing/plan-banner'
+import { WelcomeBanner } from '@/components/billing/welcome-banner'
+import { SetupChecklist } from '@/components/dashboard/setup-checklist'
 
 type RangeDays = 7 | 30 | 90
 
@@ -127,6 +130,15 @@ export default function DashboardPage() {
           Live analytics across conversations, contacts, deals, broadcasts, and automations.
         </p>
       </div>
+
+      {/* Plan status banner */}
+      <PlanBanner />
+
+      {/* Welcome banner for new users */}
+      <WelcomeBanner />
+
+      {/* Setup checklist */}
+      <SetupChecklist />
 
       {/* Metric cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">

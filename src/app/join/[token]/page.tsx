@@ -95,9 +95,10 @@ export default function JoinPage() {
   const token = params?.token;
 
   const [peek, setPeek] = useState<PeekResult | null>(null);
-  // Local auth probe — the AuthProvider lives inside the (dashboard)
-  // route group, so it doesn't reach this page. We hit Supabase
-  // directly the same way `/login` and `/signup` do.
+  // Local auth probe — AuthProvider is in the root layout, but this page
+  // needs a quick auth check before the provider has finished fetching
+  // the profile. We hit Supabase directly the same way /login and
+  // /signup do.
   const [authedUserId, setAuthedUserId] = useState<string | null | undefined>(
     undefined, // undefined = unknown / still loading; null = signed out
   );
@@ -293,9 +294,7 @@ export default function JoinPage() {
   // ----- Peek OK -----
   const inviteHeader = (
     <CardHeader className="items-center text-center">
-      <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-        <UsersRound className="h-6 w-6 text-primary" />
-      </div>
+      <img src="/wazdeallogo.png" alt="WazDeal" className="mb-2 h-12 w-12 object-contain" />
       <CardTitle className="text-xl text-foreground">
         You&apos;re invited to{' '}
         <span className="text-primary">{peek.account_name}</span>

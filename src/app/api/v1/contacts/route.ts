@@ -9,6 +9,8 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
+import { canAddContact } from '@/lib/billing/limits';
 import { ok, okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   parseListParams,
@@ -35,6 +37,7 @@ function sanitizeSearch(raw: string): string {
 export async function GET(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'contacts:read');
+    await requireApiAccess(ctx.accountId);
     const { limit, cursor } = parseListParams(request);
     const url = new URL(request.url);
     const search = sanitizeSearch(url.searchParams.get('search') ?? '');
@@ -96,6 +99,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'contacts:write');
+    await requireApiAccess(ctx.accountId);
 
     const body = (await request.json().catch(() => null)) as Record<
       string,
@@ -108,6 +112,16 @@ export async function POST(request: Request) {
     const phone = typeof body.phone === 'string' ? body.phone.trim() : '';
     if (!phone) {
       return fail('bad_request', "'phone' is required", 400);
+    }
+
+    // Enforce contact limit for new contacts
+    const contactCheck = await canAddContact(ctx.accountId);
+    if (!contactCheck.allowed) {
+      return fail(
+        'plan_limit_exceeded',
+        `You've reached the maximum of ${contactCheck.limit} contacts on your plan. Upgrade to add more contacts.`,
+        403,
+      );
     }
 
     const auditUserId = await resolveAuditUserId(ctx.supabase, ctx.accountId);

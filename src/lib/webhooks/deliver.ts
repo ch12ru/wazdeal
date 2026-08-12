@@ -115,9 +115,9 @@ async function deliverOne(
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-Wacrm-Event': event,
-        'X-Wacrm-Webhook-Id': row.id,
-        'X-Wacrm-Signature': buildSignatureHeader(payload, secret, tsSeconds),
+        'X-WazDeal-Event': event,
+        'X-WazDeal-Webhook-Id': row.id,
+        'X-WazDeal-Signature': buildSignatureHeader(payload, secret, tsSeconds),
       },
       body: payload,
       // Do NOT follow redirects — a public URL could 3xx-bounce to an
@@ -156,3 +156,4 @@ async function recordFailure(db: SupabaseClient, row: EndpointRow): Promise<void
     console.error('[webhooks] record_webhook_failure failed for', row.id, error);
   }
 }
+

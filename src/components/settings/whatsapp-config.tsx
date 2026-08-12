@@ -49,6 +49,7 @@ export function WhatsAppConfig() {
   const [testing, setTesting] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [showToken, setShowToken] = useState(false);
+  const [showAppSecret, setShowAppSecret] = useState(false);
   const [config, setConfig] = useState<WhatsAppConfigType | null>(null);
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('unknown');
   const [resetReason, setResetReason] = useState<ResetReason>(null);
@@ -67,6 +68,9 @@ export function WhatsAppConfig() {
   const [verifyToken, setVerifyToken] = useState('');
   const [pin, setPin] = useState('');
   const [tokenEdited, setTokenEdited] = useState(false);
+  const [appSecret, setAppSecret] = useState('');
+  const [appSecretEdited, setAppSecretEdited] = useState(false);
+  const [hasAppSecret, setHasAppSecret] = useState(false);
 
   // True once /register has succeeded on Meta's side (timestamp set
   // in the row). When false, the saved config is metadata-only and
@@ -116,9 +120,14 @@ export function WhatsAppConfig() {
         setPhoneNumberId(data.phone_number_id || '');
         setWabaId(data.waba_id || '');
         setAccessToken(MASKED_TOKEN);
+        // Show masked placeholder if an app_secret is already stored;
+        // the actual decrypted value is never sent to the client.
+        setHasAppSecret(!!data.app_secret);
+        setAppSecret(!!data.app_secret ? MASKED_TOKEN : '');
         setVerifyToken('');
         setPin('');
         setTokenEdited(false);
+        setAppSecretEdited(false);
       } else {
         setConfig(null);
         setPhoneNumberId('');
@@ -127,6 +136,9 @@ export function WhatsAppConfig() {
         setVerifyToken('');
         setPin('');
         setTokenEdited(false);
+        setHasAppSecret(false);
+        setAppSecret('');
+        setAppSecretEdited(false);
       }
       // Clear any stale probe result when reloading the row.
       setRegistrationProbe(null);
@@ -217,6 +229,17 @@ export function WhatsAppConfig() {
         toast.error('Please re-enter the Access Token to save changes');
         setSaving(false);
         return;
+      }
+
+      // App Secret — only send when edited (similar to access_token pattern).
+      // If the user didn't touch it and we don't send it, the server keeps
+      // the existing encrypted value (or NULL for new configs).
+      if (appSecretEdited && appSecret !== MASKED_TOKEN && appSecret.trim()) {
+        payload.app_secret = appSecret.trim();
+      } else if (!config && !appSecret.trim()) {
+        // New config without app_secret — that's fine, will use global
+        // META_APP_SECRET fallback. Only required if the customer's
+        // Meta App differs from the platform's.
       }
 
       const res = await fetch('/api/whatsapp/config', {
@@ -352,7 +375,11 @@ export function WhatsAppConfig() {
       setWabaId('');
       setAccessToken('');
       setVerifyToken('');
+      setPin('');
       setTokenEdited(false);
+      setHasAppSecret(false);
+      setAppSecret('');
+      setAppSecretEdited(false);
       setConnectionStatus('disconnected');
       setResetReason(null);
       setStatusMessage('');
@@ -475,7 +502,7 @@ export function WhatsAppConfig() {
                   }
                 >
                   {isRegistered
-                    ? 'Registered — Meta will deliver events to wacrm'
+                    ? 'Registered — Meta will deliver events to WazDeal'
                     : 'Not registered — Meta will not deliver events'}
                 </AlertTitle>
               </div>
@@ -621,6 +648,55 @@ export function WhatsAppConfig() {
             </div>
 
             <div className="space-y-2">
+              <Label className="text-muted-foreground">
+                Meta App Secret <span className="text-muted-foreground/60">(optional)</span>
+              </Label>
+              <div className="relative">
+                <Input
+                  type={showAppSecret ? 'text' : 'password'}
+                  placeholder="App Secret from Meta for Developers"
+                  value={appSecret}
+                  onChange={(e) => {
+                    setAppSecret(e.target.value);
+                    setAppSecretEdited(true);
+                  }}
+                  onFocus={() => {
+                    if (appSecret === MASKED_TOKEN) {
+                      setAppSecret('');
+                      setAppSecretEdited(true);
+                    }
+                  }}
+                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground pr-10"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAppSecret(!showAppSecret)}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground transition-colors"
+                >
+                  {showAppSecret ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              {hasAppSecret && !appSecretEdited && (
+                <p className="text-xs text-muted-foreground">
+                  App Secret is hidden for security. Re-enter it to update configuration.
+                </p>
+              )}
+              {!hasAppSecret && (
+                <p className="text-xs text-muted-foreground leading-relaxed">
+                  Leave blank to use the platform&apos;s global Meta App Secret
+                  (recommended for most users). Only fill this in if your WhatsApp
+                  number is registered under your own Meta App — the App Secret
+                  from Meta for Developers is used to verify webhook signatures
+                  for your specific account. Find it at{' '}
+                  <strong className="text-muted-foreground">
+                    Meta for Developers → Your App → Settings → Basic → App Secret
+                  </strong>
+                  .
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
               <Label className="text-muted-foreground">Webhook Verify Token</Label>
               <Input
                 placeholder="Create a custom verify token"
@@ -656,7 +732,7 @@ export function WhatsAppConfig() {
                   Meta Business Manager → WhatsApp Accounts → Phone
                   Numbers → Two-step verification
                 </strong>
-                , then paste it here so wacrm can subscribe the number —
+                , then paste it here so WazDeal can subscribe the number —
                 otherwise Meta routes inbound events to whichever app
                 last claimed it (the symptom that hits second numbers
                 under a shared WABA).{' '}
@@ -854,3 +930,4 @@ export function WhatsAppConfig() {
     </section>
   );
 }
+

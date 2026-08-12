@@ -87,8 +87,14 @@ export interface AccountContext {
   accountId: string;
   /** Caller's role within their account. */
   role: AccountRole;
-  /** Lightweight account meta — id + name. */
-  account: { id: string; name: string };
+  /** Lightweight account meta — id, name, and billing fields. */
+  account: {
+    id: string;
+    name: string;
+    subscription_status: string;
+    trial_ends_at: string | null;
+    plan: string;
+  };
 }
 
 /**
@@ -149,7 +155,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
   // RLS, so it stays robust against cache staleness and older schemas.
   const { data: account, error: accountErr } = await supabase
     .from("accounts")
-    .select("id, name")
+    .select("id, name, subscription_status, trial_ends_at, plan")
     .eq("id", data.account_id)
     .maybeSingle();
 
@@ -168,7 +174,13 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     userId: user.id,
     accountId: data.account_id,
     role: data.account_role,
-    account: { id: account.id, name: account.name },
+    account: {
+      id: account.id,
+      name: account.name,
+      subscription_status: account.subscription_status,
+      trial_ends_at: account.trial_ends_at,
+      plan: account.plan,
+    },
   };
 }
 

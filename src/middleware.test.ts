@@ -15,6 +15,36 @@ let refreshedCookies: Array<{
   options: Record<string, unknown>;
 }> = [];
 
+// Mock the admin client used by the SaaS account/subscription checks.
+// Defaults to a user with an active account so the "passes through"
+// test case works; individual tests can override `mockProfile` /
+// `mockAccount`.
+let mockProfile: { account_id: string | null; account_role: string | null } | null = { account_id: 'acct-1', account_role: 'owner' };
+let mockAccount: { subscription_status: string; trial_ends_at: string | null; plan: string } | null = { subscription_status: 'active', trial_ends_at: null, plan: 'starter' };
+
+vi.mock('@/lib/flows/admin-client', () => ({
+  supabaseAdmin: () => ({
+    from: (table: string) => ({
+      select: (_cols: string) => ({
+        eq: (_col: string, _val: unknown) => ({
+          maybeSingle: async () => {
+            if (table === 'profiles') return { data: mockProfile, error: null };
+            if (table === 'accounts') return { data: mockAccount, error: null };
+            return { data: null, error: null };
+          },
+          limit: (_n: number) => ({
+            maybeSingle: async () => {
+              if (table === 'profiles') return { data: mockProfile, error: null };
+              if (table === 'accounts') return { data: mockAccount, error: null };
+              return { data: null, error: null };
+            },
+          }),
+        }),
+      }),
+    }),
+  }),
+}));
+
 vi.mock("@supabase/ssr", () => ({
   createServerClient: (
     _url: string,
@@ -43,6 +73,8 @@ beforeEach(() => {
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon-key";
   mockUser = null;
   refreshedCookies = [];
+  mockProfile = { account_id: 'acct-1', account_role: 'owner' };
+  mockAccount = { subscription_status: 'active', trial_ends_at: null, plan: 'starter' };
 });
 
 afterEach(() => vi.clearAllMocks());

@@ -7,6 +7,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   parseListParams,
@@ -22,6 +23,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'messages:read');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
     const { limit, cursor } = parseListParams(request);
 

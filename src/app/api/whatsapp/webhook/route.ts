@@ -9,6 +9,7 @@ import { runAutomationsForTrigger } from '@/lib/automations/engine'
 import { dispatchInboundToFlows } from '@/lib/flows/engine'
 import { dispatchInboundToAiReply } from '@/lib/ai/auto-reply'
 import { dispatchWebhookEvent } from '@/lib/webhooks/deliver'
+import { incrementUsage } from '@/lib/billing/usage'
 import {
   handleTemplateWebhookChange,
   isTemplateWebhookField,
@@ -84,6 +85,35 @@ interface WhatsAppWebhookEntry {
     }
     field: string
   }>
+}
+
+/**
+ * Extract the phone_number_id from a Meta webhook payload.
+ * This is used to look up the per-account app_secret for signature
+ * verification. Per Meta's contract, phone_number_id lives under
+ * every changes[].value.metadata.phone_number_id.
+ *
+ * Returns null if the shape doesn't match — callers should treat
+ * that as "use global META_APP_SECRET fallback only".
+ */
+function extractPhoneNumberId(body: unknown): string | null {
+  try {
+    const entry = (body as { entry?: unknown })?.entry
+    if (!Array.isArray(entry)) return null
+    for (const e of entry) {
+      const changes = (e as { changes?: unknown })?.changes
+      if (!Array.isArray(changes)) continue
+      for (const c of changes) {
+        const phoneNumberId = (
+          c as { value?: { metadata?: { phone_number_id?: string } } }
+        )?.value?.metadata?.phone_number_id
+        if (phoneNumberId) return phoneNumberId
+      }
+    }
+  } catch {
+    return null
+  }
+  return null
 }
 
 // GET - Webhook verification
@@ -175,7 +205,46 @@ export async function POST(request: Request) {
   const rawBody = await request.text()
   const signature = request.headers.get('x-hub-signature-256')
 
-  if (!verifyMetaWebhookSignature(rawBody, signature)) {
+  // To support per-account META_APP_SECRET, we need to extract the
+  // phone_number_id from the body first, look up the account's
+  // encrypted app_secret, then verify the signature with the correct
+  // secret (falling back to the global META_APP_SECRET env var).
+  //
+  // Security note: we only parse the minimal metadata needed for
+  // lookup. Full body parsing and processing happens AFTER signature
+  // verification succeeds — same trust model as the original code.
+  let phoneNumberId: string | null = null
+  try {
+    const parsed = JSON.parse(rawBody)
+    phoneNumberId = extractPhoneNumberId(parsed)
+  } catch {
+    // If body isn't even valid JSON, no need to try signature verification
+    return NextResponse.json({ error: 'Invalid JSON' }, { status: 400 })
+  }
+
+  // Collect candidate secrets: per-account app_secret first, then
+  // global META_APP_SECRET as fallback.
+  const secrets: string[] = []
+  if (phoneNumberId) {
+    const { data: configRow } = await supabaseAdmin()
+      .from('whatsapp_config')
+      .select('app_secret')
+      .eq('phone_number_id', phoneNumberId)
+      .maybeSingle()
+
+    if (configRow?.app_secret) {
+      try {
+        secrets.push(decrypt(configRow.app_secret))
+      } catch {
+        console.warn(
+          '[webhook] account app_secret decryption failed for phone_number_id:',
+          phoneNumberId,
+        )
+      }
+    }
+  }
+
+  if (!verifyMetaWebhookSignature(rawBody, signature, secrets)) {
     // 401 (not 200) — we want Meta's delivery dashboard to show failures
     // loudly if a misconfiguration causes signatures to stop matching,
     // rather than silently eating events.
@@ -686,6 +755,9 @@ async function processMessage(
     console.error('Error inserting message:', msgError)
     return
   }
+
+  // Meter inbound message volume for SaaS billing quotas.
+  incrementUsage(accountId, 'messages_received')
 
   // Update conversation
   const { error: convError } = await supabaseAdmin()

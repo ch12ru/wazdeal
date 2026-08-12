@@ -20,6 +20,7 @@
 import { NextResponse } from "next/server";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
+import { canAddAgent } from "@/lib/billing/limits";
 import {
   clampExpiryDays,
   generateInviteToken,
@@ -63,12 +64,12 @@ import {
 //
 //   When `ALLOWED_INVITE_HOSTS` is set (comma-separated hostnames),
 //   we validate the derived host against the list. Anything not
-//   on the list falls through to the wacrm.tech fallback with a
+//   on the list falls through to the wazdeal.com fallback with a
 //   loud console.warn. Operators who care about this attack
 //   surface should set this to their canonical hostnames; everyone
 //   else gets today's permissive behavior.
 //
-// Previous implementation hard-defaulted to `https://wacrm.tech`
+// Previous implementation hard-defaulted to `https://wazdeal.com`
 // (the docs/marketing site, a different repo). Forks that didn't
 // set `NEXT_PUBLIC_SITE_URL` got invite links pointing at the
 // marketing site, which 404s on `/join/<token>`. This resolution
@@ -131,7 +132,7 @@ function getBaseUrl(request: Request): string {
       "[POST /api/account/invitations] could not derive base URL from request; falling back to marketing domain",
     );
   }
-  return "https://wacrm.tech";
+  return "https://wazdeal.com";
 }
 
 const MAX_LABEL_LEN = 80;
@@ -167,6 +168,20 @@ export async function GET() {
 export async function POST(request: Request) {
   try {
     const ctx = await requireRole("admin");
+
+    // Enforce agent limit based on plan
+    const agentCheck = await canAddAgent(ctx.accountId);
+    if (!agentCheck.allowed) {
+      return NextResponse.json(
+        {
+          error: `You've reached the maximum of ${agentCheck.limit} agents on your plan. Upgrade to add more agents.`,
+          code: "PLAN_LIMIT_EXCEEDED",
+          limit: agentCheck.limit,
+          current: agentCheck.current,
+        },
+        { status: 403 },
+      );
+    }
 
     // 30/min per user. The Members tab is a clicks-only UI so any
     // legitimate admin is far below this; the cap exists to keep
@@ -251,3 +266,4 @@ export async function POST(request: Request) {
     return toErrorResponse(err);
   }
 }
+

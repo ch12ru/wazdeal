@@ -249,6 +249,12 @@ export interface WhatsAppConfig {
   subscribed_apps_at?: string;
   /** Last error from /register; cleared on success. */
   last_registration_error?: string;
+  /**
+   * Per-account Meta App Secret used to verify webhook signatures.
+   * Encrypted with ENCRYPTION_KEY. NULL means fall back to the
+   * global META_APP_SECRET env var.
+   */
+  app_secret?: string;
 }
 
 // Raw Meta status enum. We persist this verbatim from Meta (sync + webhook)

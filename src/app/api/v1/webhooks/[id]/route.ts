@@ -8,6 +8,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { normalizeEvents } from '@/lib/webhooks/events';
 import {
@@ -22,6 +23,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'webhooks:manage');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const { data, error } = await ctx.supabase
@@ -49,6 +51,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireApiKey(request, 'webhooks:manage');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const body = (await request.json().catch(() => null)) as Record<
@@ -123,6 +126,7 @@ export async function DELETE(
 ) {
   try {
     const ctx = await requireApiKey(request, 'webhooks:manage');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const { data, error } = await ctx.supabase

@@ -4,6 +4,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   CONVERSATION_SELECT,
@@ -18,6 +19,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'conversations:read');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const { data, error } = await ctx.supabase

@@ -32,6 +32,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { resolveConversationByPhone } from '@/lib/whatsapp/resolve-conversation';
 import {
@@ -43,6 +44,7 @@ import {
 export async function POST(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'messages:send');
+    await requireApiAccess(ctx.accountId);
 
     const body = (await request.json().catch(() => null)) as Record<
       string,

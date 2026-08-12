@@ -9,6 +9,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 
 export async function GET(
@@ -17,6 +18,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'broadcasts:send');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const { data, error } = await ctx.supabase

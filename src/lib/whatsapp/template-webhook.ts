@@ -21,7 +21,7 @@
  *
  * ─── Multi-tenant note ────────────────────────────────────────────
  * `meta_template_id` is globally unique per WABA — the lookup doesn't
- * filter by user_id. If two wacrm tenants somehow ended up with the
+ * filter by user_id. If two WazDeal tenants somehow ended up with the
  * same id (impossible in practice, but a theoretical race during
  * cross-tenant moves), the handler updates both rows and logs a
  * warning so operators can investigate.
@@ -213,3 +213,4 @@ function handleComponentsUpdate(value: TemplateComponentsUpdateValue): void {
     '— run "Sync from Meta" in Settings to pull the new components.',
   )
 }
+

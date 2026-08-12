@@ -7,6 +7,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   parseListParams,
@@ -23,6 +24,7 @@ import type { Conversation } from '@/types';
 export async function GET(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'conversations:read');
+    await requireApiAccess(ctx.accountId);
     const { limit, cursor } = parseListParams(request);
     const url = new URL(request.url);
     const status = url.searchParams.get('status');

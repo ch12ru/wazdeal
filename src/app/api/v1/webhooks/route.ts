@@ -3,11 +3,12 @@
 // POST /api/v1/webhooks — register an endpoint    (scope: webhooks:manage)
 //
 // POST returns the signing `secret` in plaintext exactly once — store
-// it to verify the `X-Wacrm-Signature` on deliveries. wacrm keeps only
+// it to verify the `X-WazDeal-Signature` on deliveries. WazDeal keeps only
 // an encrypted copy and can never show it again.
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, okList, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import { encrypt } from '@/lib/whatsapp/encryption';
 import { normalizeEvents } from '@/lib/webhooks/events';
@@ -21,6 +22,7 @@ import {
 export async function GET(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'webhooks:manage');
+    await requireApiAccess(ctx.accountId);
 
     const { data, error } = await ctx.supabase
       .from('webhook_endpoints')
@@ -49,6 +51,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const ctx = await requireApiKey(request, 'webhooks:manage');
+    await requireApiAccess(ctx.accountId);
 
     const body = (await request.json().catch(() => null)) as Record<
       string,
@@ -100,3 +103,4 @@ export async function POST(request: Request) {
     return toApiErrorResponse(err);
   }
 }
+

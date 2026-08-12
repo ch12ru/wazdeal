@@ -5,12 +5,26 @@ import { Bot, Sparkles, Settings2 } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { AiPlayground } from '@/components/agents/ai-playground';
 import { AiConfig } from '@/components/settings/ai-config';
+import { usePlanFeatures } from '@/hooks/use-plan-features';
+import { UpgradePrompt } from '@/components/billing/upgrade-prompt';
 
 type Tab = 'playground' | 'setup';
 
 export default function AgentsPage() {
   const [tab, setTab] = useState<Tab>('playground');
   const [decided, setDecided] = useState(false);
+  const { canUse } = usePlanFeatures();
+
+  // AI features require Professional or higher
+  if (!canUse('ai_drafts')) {
+    return (
+      <UpgradePrompt
+        feature="AI Agents"
+        requiredPlan="professional"
+        description="AI drafts, auto-reply, and AI agents are available on the Professional plan and above."
+      />
+    );
+  }
 
   // Land first-time users on Setup, returning users on the Playground.
   useEffect(() => {

@@ -9,6 +9,7 @@
 // ============================================================
 
 import { requireApiKey } from '@/lib/auth/api-context';
+import { requireApiAccess } from '@/lib/auth/plan-gate';
 import { ok, fail, toApiErrorResponse } from '@/lib/api/v1/respond';
 import {
   getContactById,
@@ -23,6 +24,7 @@ export async function GET(
 ) {
   try {
     const ctx = await requireApiKey(request, 'contacts:read');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
     const contact = await getContactById(ctx.supabase, ctx.accountId, id);
     if (!contact) return fail('not_found', 'Contact not found', 404);
@@ -38,6 +40,7 @@ export async function PATCH(
 ) {
   try {
     const ctx = await requireApiKey(request, 'contacts:write');
+    await requireApiAccess(ctx.accountId);
     const { id } = await params;
 
     const body = (await request.json().catch(() => null)) as Record<
