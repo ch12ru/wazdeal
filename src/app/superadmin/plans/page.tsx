@@ -10,6 +10,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { SuperadminShell } from "../superadmin-shell";
 import {
   Users,
@@ -37,6 +40,7 @@ type Plan = {
   api_access: boolean;
   custom_domain: boolean;
   priority_support: boolean;
+  trial_days: number | null;
   account_count: number;
 };
 
@@ -50,6 +54,10 @@ function PlansContent() {
   const [plans, setPlans] = useState<Plan[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Track per-plan pending trial_days edits so we can show a live
+  // preview before the user hits "save".
+  const [trialDraft, setTrialDraft] = useState<Record<string, number | null>>({});
+  const [saving, setSaving] = useState<Record<string, boolean>>({});
 
   const fetchPlans = useCallback(async () => {
     setLoading(true);
@@ -69,6 +77,47 @@ function PlansContent() {
   useEffect(() => {
     void fetchPlans();
   }, [fetchPlans]);
+
+  const handleTrialToggle = useCallback((planId: string, enabled: boolean) => {
+    setTrialDraft((prev) => ({
+      ...prev,
+      [planId]: enabled ? (prev[planId] ?? 14) : null,
+    }));
+  }, []);
+
+  const handleTrialDaysChange = useCallback((planId: string, days: string) => {
+    setTrialDraft((prev) => ({
+      ...prev,
+      [planId]: days === "" ? null : parseInt(days, 10) || 0,
+    }));
+  }, []);
+
+  const saveTrialSettings = useCallback(async (planId: string) => {
+    setSaving((prev) => ({ ...prev, [planId]: true }));
+    try {
+      const res = await fetch(`/api/superadmin/plans/${planId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ trial_days: trialDraft[planId] ?? null }),
+      });
+      if (!res.ok) throw new Error("Failed to update plan");
+      const data = await res.json();
+      setPlans((prev) =>
+        prev.map((p) =>
+          p.id === planId ? { ...p, trial_days: data.plan.trial_days } : p,
+        ),
+      );
+      setTrialDraft((prev) => {
+        const next = { ...prev };
+        delete next[planId];
+        return next;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unknown error");
+    } finally {
+      setSaving((prev) => ({ ...prev, [planId]: false }));
+    }
+  }, [trialDraft]);
 
   if (loading) {
     return (
@@ -184,6 +233,51 @@ function PlansContent() {
                 label="Priority Support"
               />
             </div>
+
+            {/* Trial toggle */}
+            <div className="mt-4 border-t border-border pt-4">
+              <div className="flex items-center justify-between">
+                <label className="text-sm font-medium text-foreground">
+                  Free trial
+                </label>
+                <Switch
+                  checked={trialDraft[plan.id] !== undefined ? trialDraft[plan.id] !== null : (plan.trial_days ?? null) !== null}
+                  onCheckedChange={(checked) => handleTrialToggle(plan.id, checked)}
+                />
+              </div>
+              {(trialDraft[plan.id] !== undefined
+                ? trialDraft[plan.id]
+                : plan.trial_days) !== null && (
+                <div className="mt-2 flex items-center gap-2">
+                  <Input
+                    type="number"
+                    min={0}
+                    placeholder="Days"
+                    value={
+                      trialDraft[plan.id] !== undefined
+                        ? trialDraft[plan.id]?.toString() ?? ""
+                        : plan.trial_days?.toString() ?? ""
+                    }
+                    onChange={(e) => handleTrialDaysChange(plan.id, e.target.value)}
+                    className="w-20 border-border bg-muted text-foreground"
+                  />
+                  <span className="text-sm text-muted-foreground">
+                    days trial
+                  </span>
+                </div>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                className="mt-2 w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                disabled={
+                  trialDraft[plan.id] === undefined || saving[plan.id]
+                }
+                onClick={() => saveTrialSettings(plan.id)}
+              >
+                {saving[plan.id] ? "Saving..." : "Save trial settings"}
+              </Button>
+            </div>
           </div>
         ))}
       </div>
@@ -257,6 +351,14 @@ function PlansContent() {
                         ? `${plan.broadcasts_per_month / 1000}K`
                         : plan.broadcasts_per_month
                       : "∞"}
+                  </TableCell>
+                ))}
+              </TableRow>
+              <TableRow>
+                <TableCell className="font-medium">Trial</TableCell>
+                {plans.map((plan) => (
+                  <TableCell key={plan.id} className="text-center">
+                    {plan.trial_days ? `${plan.trial_days}d` : "—"}
                   </TableCell>
                 ))}
               </TableRow>

@@ -143,6 +143,8 @@ export async function middleware(request: NextRequest) {
       request.nextUrl.pathname === '/onboarding' ||
       request.nextUrl.pathname === '/billing' ||
       request.nextUrl.pathname === '/subscription' ||
+      request.nextUrl.pathname === '/reset-password' ||
+      request.nextUrl.pathname === '/auth/callback' ||
       request.nextUrl.pathname.startsWith('/join/') ||
       request.nextUrl.pathname.startsWith('/api/') ||
       request.nextUrl.pathname === '/robots.txt'
