@@ -1,14 +1,14 @@
 // ============================================================
 // POST /api/billing/change-plan
 //
- * Handles ALL plan change scenarios:
- * 1. Payment received after grace period → restore access
- * 2. Downgrade (higher → lower) → block if over limits
- * 3. Upgrade (lower → higher) → immediate feature access
- * 4. Same plan renewal → extend period by 30 days
- *
- * Body: { account_id, new_plan, billing_period }
- * ============================================================
+// Handles ALL plan change scenarios:
+// 1. Payment received after grace period → restore access
+// 2. Downgrade (higher → lower) → block if over limits
+// 3. Upgrade (lower → higher) → immediate feature access
+// 4. Same plan renewal → extend period by 30 days
+//
+// Body: { account_id, new_plan, billing_period }
+// ============================================================
 import { NextResponse } from 'next/server'
 import { createClient } from '@/lib/supabase/server'
 import { supabaseAdmin } from '@/lib/flows/admin-client'

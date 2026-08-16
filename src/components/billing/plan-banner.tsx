@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useAuth } from "@/hooks/use-auth";
-import { AlertTriangle, ArrowUp, CheckCircle } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowUp,
+  CalendarClock,
+  CheckCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
+
+const DAY_MS = 1000 * 60 * 60 * 24;
 
 type PlanInfo = {
   plan: string | null;
@@ -16,15 +22,16 @@ type PlanInfo = {
 };
 
 export function PlanBanner() {
-  const { account, accountId } = useAuth();
   const [planInfo, setPlanInfo] = useState<PlanInfo | null>(null);
 
-  const fetchPlanInfo = useCallback(async () => {
-    try {
-      const res = await fetch("/api/billing/usage");
-      if (!res.ok) return;
-      const data = await res.json();
-      if (data.usage) {
+  // Fetch on mount. setState happens in an async continuation (not
+  // synchronously in the effect body) and is guarded against unmount races.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/billing/usage")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.usage) return;
         setPlanInfo({
           plan: data.usage.plan ?? null,
           subscription_status: data.usage.subscription_status ?? null,
@@ -33,25 +40,40 @@ export function PlanBanner() {
           grace_period_ends_at: data.usage.grace_period_ends_at ?? null,
           over_limits: data.usage.over_limits ?? undefined,
         });
-      }
-    } catch {
-      // non-critical
-    }
+      })
+      .catch(() => {
+        // non-critical
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
-
-  useEffect(() => {
-    void fetchPlanInfo();
-  }, [fetchPlanInfo]);
 
   if (!planInfo) return null;
 
   const { plan, subscription_status, trial_ends_at, period_ends_at, grace_period_ends_at } = planInfo;
+  const now = new Date();
+
+  const trialEnd = trial_ends_at ? new Date(trial_ends_at) : null;
+  const periodEnd = period_ends_at ? new Date(period_ends_at) : null;
+  const graceEnd = grace_period_ends_at ? new Date(grace_period_ends_at) : null;
+
+  // The grace-period buffer only exists AFTER the trial/billing period has
+  // lapsed. We must not show a "period has ended" warning while the period
+  // is still running (e.g. 30+ days on a fresh monthly subscription). This
+  // mirrors the middleware's definition of an active grace period.
+  const trialEnded =
+    subscription_status === "trial" && !!trialEnd && trialEnd <= now;
+  const periodEnded =
+    subscription_status === "active" && !!periodEnd && periodEnd <= now;
+  const inGracePeriod =
+    (trialEnded || periodEnded) && !!graceEnd && graceEnd > now;
 
   // Grace period warning (trial or paid plan expired but within grace period)
-  if (grace_period_ends_at && new Date(grace_period_ends_at) > new Date()) {
+  if (inGracePeriod) {
     const isTrial = subscription_status === "trial";
     const daysRemaining = Math.ceil(
-      (new Date(grace_period_ends_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24),
+      (graceEnd!.getTime() - now.getTime()) / DAY_MS,
     );
     return (
       <div className="flex items-center gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3">
@@ -100,6 +122,33 @@ export function PlanBanner() {
       )
     }
 
+    // Renewal nudge: only when the next billing date is approaching. A
+    // fresh monthly subscription with ~30 days left stays quiet here.
+    const daysToPeriodEnd =
+      periodEnd && periodEnd > now
+        ? Math.ceil((periodEnd.getTime() - now.getTime()) / DAY_MS)
+        : null;
+
+    if (daysToPeriodEnd !== null && daysToPeriodEnd <= 7) {
+      return (
+        <div className="flex items-center gap-3 rounded-lg border border-amber-500/20 bg-amber-500/10 px-4 py-3">
+          <CalendarClock className="h-4 w-4 shrink-0 text-amber-400" />
+          <div className="flex-1 text-sm">
+            <span className="text-amber-400">
+              <strong>Renewal upcoming:</strong> Your billing period ends in{" "}
+              <strong>
+                {daysToPeriodEnd} day{daysToPeriodEnd !== 1 ? "s" : ""}
+              </strong>
+              . Review your subscription before it renews.
+            </span>
+          </div>
+          <Button size="sm" variant="outline" className="border-amber-500/30" asChild>
+            <Link href="/subscription">Manage subscription</Link>
+          </Button>
+        </div>
+      )
+    }
+
     return (
       <div className="flex items-center gap-3 rounded-lg border border-green-500/20 bg-green-500/10 px-4 py-3">
         <CheckCircle className="h-4 w-4 shrink-0 text-green-400" />
@@ -118,10 +167,8 @@ export function PlanBanner() {
 
   // Trial account
   if (subscription_status === "trial" && trial_ends_at) {
-    const trialEnd = new Date(trial_ends_at);
-    const now = new Date();
     const daysRemaining = Math.ceil(
-      (trialEnd.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
+      (trialEnd!.getTime() - now.getTime()) / DAY_MS,
     );
 
     if (daysRemaining <= 0) {
